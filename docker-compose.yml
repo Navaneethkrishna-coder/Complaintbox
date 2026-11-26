@@ -1,0 +1,34 @@
+services:
+  web:
+    build: .
+    container_name: complaintbox-web
+    command: python manage.py runserver 0.0.0.0:8000
+    ports:
+      - "8020:8000"
+    environment:
+      DB_NAME: complaintbox
+      DB_USER: root
+      DB_PASSWORD: complaintbox123
+      DB_HOST: db
+      DB_PORT: 3306
+    depends_on:
+      db:
+        condition: service_healthy
+
+  db:
+    image: mysql:8.0
+    container_name: complaintbox-db
+    restart: unless-stopped
+    environment:
+      MYSQL_DATABASE: complaintbox
+      MYSQL_ROOT_PASSWORD: complaintbox123
+    volumes:
+      - complaintbox-mysql-data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-pcomplaintbox123"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  complaintbox-mysql-data:
