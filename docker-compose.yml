@@ -1,5 +1,6 @@
 services:
   web:
+    image: complaintbox-web:latest
     build: .
     container_name: complaintbox-web
     command: python manage.py runserver 0.0.0.0:8000
