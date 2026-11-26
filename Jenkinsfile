@@ -15,27 +15,52 @@ pipeline {
         }
 
         stage('Build and Start Application') {
-            steps {
-                sh '''
-                    docker compose up -d --build
+    steps {
+        sh '''
+            docker compose up -d --build
 
-                    docker compose exec -T web python manage.py migrate
+            echo "Waiting for MySQL to become ready..."
 
-                    for i in $(seq 1 30); do
-                        if curl -fsS http://127.0.0.1:${APP_PORT}/ > /dev/null; then
-                            echo "ComplaintBox is responding"
-                            exit 0
-                        fi
-                        echo "Waiting for ComplaintBox..."
-                        sleep 5
-                    done
+            DB_READY=false
 
-                    echo "ComplaintBox failed to become ready"
-                    docker compose logs
-                    exit 1
-                '''
-            }
-        }
+            for i in $(seq 1 60); do
+                if docker compose exec -T db sh -c \
+                  'mysqladmin ping -h 127.0.0.1 -uroot -p"$MYSQL_ROOT_PASSWORD" --silent' \
+                  > /dev/null 2>&1; then
+                    echo "MySQL is ready!"
+                    DB_READY=true
+                    break
+                fi
+
+                echo "Waiting for MySQL... attempt $i/60"
+                sleep 5
+            done
+
+            if [ "$DB_READY" != "true" ]; then
+                echo "MySQL failed to become ready"
+                docker compose logs db
+                exit 1
+            fi
+
+            echo "Applying Django migrations..."
+            docker compose exec -T web python manage.py migrate
+
+            echo "Checking ComplaintBox application..."
+
+            for i in $(seq 1 30); do
+                if curl -fsS http://127.0.0.1:${APP_PORT}/ > /dev/null; then
+                    echo "ComplaintBox is responding!"
+                    exit 0
+                fi
+
+                sleep 5
+            done
+
+            docker compose logs web
+            exit 1
+        '''
+    }
+}
 
         stage('OWASP ZAP DAST') {
             steps {
