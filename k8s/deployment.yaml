@@ -1,0 +1,42 @@
+
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: complaintbox
+  namespace: default
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: complaintbox
+  template:
+    metadata:
+      labels:
+        app: complaintbox
+    spec:
+      containers:
+        - name: complaintbox
+          image: dockernavaneeth/complaintbox:latest
+          imagePullPolicy: Always
+          ports:
+            - containerPort: 8000
+          readinessProbe:
+            tcpSocket:
+              port: 8000
+            initialDelaySeconds: 20
+            periodSeconds: 10
+          env:
+            - name: DB_NAME
+              value: complaintbox
+            - name: DB_USER
+              value: root
+            - name: DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: complaintbox-db-secret
+                  key: MYSQL_ROOT_PASSWORD
+            - name: DB_HOST
+              value: complaintbox-db
+            - name: DB_PORT
+              value: "3306"
+
